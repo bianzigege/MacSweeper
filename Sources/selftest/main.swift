@@ -644,6 +644,45 @@ group("废纸篓里还有多少：只算自己移过去、现在还在的") {
     check(Undo.pendingTrashBytes(in: []) == 0, "没有记录就是 0")
 }
 
+// MARK: - 提醒和按文件夹选（1.0.6）
+
+group("提醒：好久没清理") {
+    let now = Date(), d = 86_400.0, gb: Int64 = 1_000_000_000
+    check(Reminder.cleanupDue(now: now, lastScan: now.addingTimeInterval(-8 * d), lastSafeBytes: 5 * gb, lastReminded: nil), "8 天没检查、有 5GB 可清：提醒")
+    check(!Reminder.cleanupDue(now: now, lastScan: now.addingTimeInterval(-3 * d), lastSafeBytes: 5 * gb, lastReminded: nil), "才 3 天：不提醒")
+    check(!Reminder.cleanupDue(now: now, lastScan: now.addingTimeInterval(-8 * d), lastSafeBytes: gb / 2, lastReminded: nil), "不到 1GB：不打扰")
+    check(!Reminder.cleanupDue(now: now, lastScan: now.addingTimeInterval(-20 * d), lastSafeBytes: 5 * gb, lastReminded: now.addingTimeInterval(-2 * d)), "2 天前刚提醒过：不重复")
+    check(!Reminder.cleanupDue(now: now, lastScan: nil, lastSafeBytes: 5 * gb, lastReminded: nil), "从没检查过：不提醒")
+}
+
+group("提醒：废纸篓该清空了") {
+    let now = Date(), d = 86_400.0
+    let there = makeFile("remind/还在.bin", bytes: 10)
+    func batch(daysAgo: Double, bytes: Int64, path: String) -> TrashBatch {
+        TrashBatch(date: now.addingTimeInterval(-daysAgo * d), kind: .clean, title: "t", moves: [TrashMove(original: "/x", inTrash: path, bytes: bytes)])
+    }
+    check(Reminder.trashDue(now: now, batches: [batch(daysAgo: 4, bytes: 3_000_000_000, path: there.path)], lastReminded: nil) == 3_000_000_000, "放了 4 天、3GB：提醒")
+    check(Reminder.trashDue(now: now, batches: [batch(daysAgo: 1, bytes: 3_000_000_000, path: there.path)], lastReminded: nil) == nil, "才放 1 天：不提醒")
+    check(Reminder.trashDue(now: now, batches: [batch(daysAgo: 4, bytes: 3_000_000_000, path: sandbox.path + "/remind/没了.bin")], lastReminded: nil) == nil, "已经清空了：不提醒")
+    check(Reminder.trashDue(now: now, batches: [batch(daysAgo: 4, bytes: 100_000_000, path: there.path)], lastReminded: nil) == nil, "不到 1GB：不打扰")
+    check(Reminder.trashDue(now: now, batches: [batch(daysAgo: 9, bytes: 3_000_000_000, path: there.path)], lastReminded: now.addingTimeInterval(-d)) == nil, "昨天刚提醒过：不重复")
+}
+
+group("重复文件：按文件夹选") {
+    func f(_ p: String) -> DuplicateGroup.File { DuplicateGroup.File(url: URL(fileURLWithPath: p), modified: Date(), contentID: nil) }
+    let g1 = DuplicateGroup(size: 100, files: [f("/a/fonts/x.ttf"), f("/b/fonts/x.ttf")])          // 两个文件夹各一份
+    let g2 = DuplicateGroup(size: 50, files: [f("/a/fonts/y.ttf"), f("/a/fonts/y 2.ttf")])         // 两份都在同一个文件夹
+    let groups = [g1, g2]
+    let picks = groups.picks(inFolder: "/a/fonts")
+    check(picks.contains(URL(fileURLWithPath: "/a/fonts/x.ttf")), "别处还有一份的，勾上")
+    check(picks.filter { $0.path.hasPrefix("/a/fonts/y") }.count == 1, "整组都在这个文件夹里的，留下一份")
+    check(!picks.contains(g2.suggestedKeep.url), "留下的是建议保留的那份")
+    let second = groups.picks(inFolder: "/b/fonts", alreadySelected: picks)
+    check(second.isEmpty, "另一份已经勾了，这一份不能再勾（每组至少留一份）")
+    let sum = groups.folderSummary()
+    check(sum.first?.folder == "/a/fonts" && sum.first?.count == 2 && sum.first?.bytes == 150, "文件夹汇总：个数和能腾出的大小（实际：\(sum)）")
+}
+
 // MARK: - 结果
 
 print("")

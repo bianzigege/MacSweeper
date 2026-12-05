@@ -14,6 +14,10 @@ final class MenuBarModel: ObservableObject {
     static let lastSafeKey = "lastScanSafeBytes"
     static let lastScanDateKey = "lastScanDate"
     static let lastWarnKey = "lastLowSpaceWarning"
+    /// 定期提醒的开关（安全说明页里可以关）和上次提醒的时间
+    static let remindKey = "reminders"
+    static let lastCleanupRemindKey = "lastCleanupReminder"
+    static let lastTrashRemindKey = "lastTrashReminder"
     /// 低于这个就算空间不足：10GB 或 10%
     static let lowBytes: Int64 = 10_000_000_000
     static let lowRatio = 0.10
@@ -39,6 +43,42 @@ final class MenuBarModel: ObservableObject {
         freeBytes = v?.volumeAvailableCapacityForImportantUsage ?? 0
         totalBytes = Int64(v?.volumeTotalCapacity ?? 0)
         if isLow { warnIfNeeded() }
+        remindIfDue()
+    }
+
+    /// 两种温和的提醒，各自最多一周一次：好久没清理了；移到废纸篓的东西放了几天还没清空。
+    /// 只提醒，不替你做任何事
+    private func remindIfDue() {
+        let d = UserDefaults.standard
+        guard d.object(forKey: Self.remindKey) as? Bool ?? true else { return }
+        let now = Date()
+        if Reminder.cleanupDue(now: now, lastScan: lastScanDate, lastSafeBytes: lastSafeBytes,
+                               lastReminded: d.object(forKey: Self.lastCleanupRemindKey) as? Date) {
+            d.set(now, forKey: Self.lastCleanupRemindKey)
+            let days = Int(now.timeIntervalSince(lastScanDate ?? now) / 86_400)
+            notify(id: "cleanup-due", title: L("%ld 天没清理了", days),
+                   body: L("上次检查时有 %@ 缓存可以放心清理。点这里打开 MacSweeper 看看现在有多少。", formatBytes(lastSafeBytes)))
+            return
+        }
+        Task {
+            let last = d.object(forKey: Self.lastTrashRemindKey) as? Date
+            let bytes = await Task.detached(priority: .utility) { Reminder.trashDue(now: now, batches: Undo.history(), lastReminded: last) }.value
+            guard let bytes else { return }
+            d.set(now, forKey: Self.lastTrashRemindKey)
+            notify(id: "trash-due", title: L("废纸篓里还有 %@ 没清空", formatBytes(bytes)),
+                   body: L("这些是 MacSweeper 前几天移过去的。电脑用着没问题的话，清空废纸篓，空间才会真正腾出来。"))
+        }
+    }
+
+    private func notify(id: String, title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        }
     }
 
     /// 空间不足时提醒一次，一天最多一次

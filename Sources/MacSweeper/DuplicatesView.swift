@@ -62,6 +62,15 @@ struct DuplicatesView: View {
             Spacer()
             Button(L("每组只留一份（推荐）")) { model.keepOnePerGroup() }
                 .help(L("每组保留建议的那一份（优先保留不在“下载”里、名字不像副本的），其余勾上"))
+            Menu(L("按文件夹选")) {
+                ForEach(model.topFolders, id: \.folder) { f in
+                    Button(L("%@（%ld 个，%@）", f.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"), f.count, formatBytes(f.bytes))) {
+                        model.selectFolder(f.folder)
+                    }
+                }
+            }
+            .fixedSize().disabled(model.topFolders.isEmpty)
+            .help(L("把一个文件夹里的重复文件一次都勾上。别处没有另一份的，会自动留下一份"))
             Button(L("全部取消")) { model.clearSelection() }.disabled(model.selected.isEmpty)
             Button { model.scan() } label: { Image(systemName: "arrow.clockwise") }.help(L("重新查找"))
         }

@@ -6,6 +6,7 @@ import SweeperCore
 struct SafetyView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(UpdateChecker.enabledKey) private var checkForUpdates = true
+    @AppStorage(MenuBarModel.remindKey) private var reminders = true
 
     private let promises: [(String, String, String)] = [
         ("trash", "只移到废纸篓，从不直接删除", "所有清理、卸载、重复文件处理，都是把文件移到废纸篓。想反悔就撤销，或者在废纸篓里拖回来。清空废纸篓这一步永远由你自己做"),
@@ -44,7 +45,10 @@ struct SafetyView: View {
                 .font(.callout).foregroundStyle(.secondary)
             Divider()
             HStack {
-                Toggle(L("每天检查一次有没有新版本"), isOn: $checkForUpdates)
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle(L("每天检查一次有没有新版本"), isOn: $checkForUpdates)
+                    Toggle(L("好久没清理、废纸篓该清空时提醒我（最多一周一次）"), isOn: $reminders)
+                }
                 Spacer()
                 FeedbackMenu()
             }

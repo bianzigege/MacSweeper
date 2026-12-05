@@ -56,6 +56,15 @@ final class DuplicatesModel: ObservableObject {
 
     func clearSelection() { selected.removeAll(); notice = nil }
 
+    /// 把一个文件夹里的重复文件都勾上（别处没有的那组会留一份）
+    func selectFolder(_ folder: String) {
+        notice = nil
+        selected.formUnion(groups.picks(inFolder: folder, alreadySelected: selected))
+    }
+
+    /// 重复文件最多的几个文件夹，给“按文件夹选”菜单用
+    var topFolders: [(folder: String, count: Int, bytes: Int64)] { Array(groups.folderSummary().prefix(8)) }
+
     func clean() {
         let chosen = selected
         let targets = groups

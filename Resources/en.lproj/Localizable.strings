@@ -440,6 +440,14 @@
 "硬盘现在剩 %@。" = "%@ free on your disk now.";
 "硬盘现在剩 %@。废纸篓里还有 %@，清空废纸篓后约 %@。" = "%@ free on your disk now. The Trash holds %@; after emptying it you'll have about %@.";
 "还有 %ld 项没能移走" = "%ld more items could not be moved";
+"%@（%ld 个，%@）" = "%@ (%ld files, %@)";
+"%ld 天没清理了" = "%ld days since your last cleanup";
+"上次检查时有 %@ 缓存可以放心清理。点这里打开 MacSweeper 看看现在有多少。" = "Last time, %@ of cache was safe to clean. Click to open MacSweeper and see how much there is now.";
+"好久没清理、废纸篓该清空时提醒我（最多一周一次）" = "Remind me to clean up or empty the Trash (at most once a week)";
+"废纸篓里还有 %@ 没清空" = "%@ is still in the Trash";
+"把一个文件夹里的重复文件一次都勾上。别处没有另一份的，会自动留下一份" = "Check all duplicates in one folder at once. If there is no other copy elsewhere, one is kept";
+"按文件夹选" = "Select by Folder";
+"这些是 MacSweeper 前几天移过去的。电脑用着没问题的话，清空废纸篓，空间才会真正腾出来。" = "MacSweeper moved these a few days ago. If your Mac works fine, empty the Trash to actually free the space.";
 "外观" = "Appearance";
 "外观：跟随系统 / 浅色 / 深色" = "Appearance: system / light / dark";
 "跟随系统" = "System";

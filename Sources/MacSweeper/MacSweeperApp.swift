@@ -70,8 +70,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.servicesProvider = services
         NSUpdateDynamicServices()
         UNUserNotificationCenter.current().delegate = self
-        UserDefaults.standard.register(defaults: [Self.watchTrashKey: true])
+        UserDefaults.standard.register(defaults: [Self.watchTrashKey: true, MenuBarModel.remindKey: true])
         updateTrashWatching()
+        // 有时启动后只在菜单栏放了图标、没弹主窗口，用户以为没打开。稍等一下检查，没有窗口就开一个
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { Self.ensureMainWindow() }
+    }
+
+    /// 屏幕上没有 MacSweeper 的主窗口就打开一个：给自己发一个“重新打开”事件，
+    /// 和在程序坞里点图标、在访达里双击 App 是同一个效果。窗口被缩到程序坞里的，就把它放出来
+    static func ensureMainWindow() {
+        let mains = NSApp.windows.filter { $0.styleMask.contains(.titled) && !($0 is NSPanel) }
+        if mains.contains(where: \.isVisible) { return }
+        if let small = mains.first(where: \.isMiniaturized) {
+            small.deminiaturize(nil)
+        } else {
+            let me = NSAppleEventDescriptor(processIdentifier: ProcessInfo.processInfo.processIdentifier)
+            let reopen = NSAppleEventDescriptor.appleEvent(
+                withEventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication),
+                targetDescriptor: me, returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            _ = try? reopen.sendEvent(options: [.noReply], timeout: 2)
+        }
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     /// 关掉窗口后继续在后台运行，才能在你把 App 拖进废纸篓时提醒
@@ -138,7 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
         DispatchQueue.main.async {
-            NSApp.activate(ignoringOtherApps: true)
+            // 点了提醒：先保证窗口出来，再处理（卸载残留的清单，或者只是打开）
+            Self.ensureMainWindow()
             NotificationCenter.default.post(name: .uninstallRequested, object: nil)
         }
         done()

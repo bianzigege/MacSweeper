@@ -208,3 +208,36 @@ extension DuplicateGroup {
         return left.count >= 2 ? DuplicateGroup(size: size, files: left) : nil
     }
 }
+
+extension Array where Element == DuplicateGroup {
+    /// 把某个文件夹里的重复文件都勾上，能勾哪些：别处还有一份的全勾；
+    /// 整组都在这个文件夹里的，留下建议保留的那一份。克隆副本那组跳过（删了不省空间）
+    public func picks(inFolder folder: String, alreadySelected: Set<URL> = []) -> Set<URL> {
+        var picks = Set<URL>()
+        for g in self where !g.allClones {
+            let here = g.files.filter { $0.url.deletingLastPathComponent().path == folder && !alreadySelected.contains($0.url) }
+            guard !here.isEmpty else { continue }
+            let keptElsewhere = g.files.contains { f in
+                !alreadySelected.contains(f.url) && !here.contains(where: { $0.url == f.url })
+            }
+            if keptElsewhere {
+                picks.formUnion(here.map(\.url))
+            } else {
+                let keep = here.contains(where: { $0.url == g.suggestedKeep.url }) ? g.suggestedKeep.url : here[0].url
+                picks.formUnion(here.map(\.url).filter { $0 != keep })
+            }
+        }
+        return picks
+    }
+
+    /// 重复文件最多的文件夹：整个文件夹勾上能移走几个、腾出多少，大的在前
+    public func folderSummary() -> [(folder: String, count: Int, bytes: Int64)] {
+        let folders = Set(flatMap { $0.files.map { $0.url.deletingLastPathComponent().path } })
+        return folders.compactMap { folder -> (folder: String, count: Int, bytes: Int64)? in
+            let p = picks(inFolder: folder)
+            guard !p.isEmpty else { return nil }
+            return (folder, p.count, reduce(0) { $0 + $1.freedBytes(removing: p) })
+        }
+        .sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.folder < $1.folder }
+    }
+}
