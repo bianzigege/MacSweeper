@@ -598,6 +598,14 @@ EN = {
         "Only caches and settings that clearly belong to it are checked. Turn this on to remove its data too.",
     "需要你确认 · 可能有你的数据，删了找不回来": "Needs your confirmation · May contain your data, not recoverable",
 
+    # —— 1.1.1 ——
+    "不认识的文件夹": "Folders MacSweeper doesn't recognize",
+    "主目录里的隐藏文件夹和“资料库”里的程序数据文件夹中，MacSweeper 认不出是哪个程序的那些，所以不会动。想知道能不能删，可以用“导出清单”或把名字拿去问 AI":
+        "Hidden folders in your home folder and app data folders in Library that MacSweeper can't match to any program, so it leaves them alone. To find out whether they can be removed, use “Export list” or ask an AI about the name",
+    "超过 100MB，没有哪条规则管着它，名字也对不上电脑上装着的任何 App": "Over 100 MB, not covered by any rule, and its name matches no app installed on this Mac",
+    "这些在系统目录里，要管理员密码，MacSweeper 不会自己动。想删的话，点右边的放大镜在访达里找到它，拖进废纸篓并输入密码；不确定就留着，不影响使用。":
+        "These are in system folders and need an administrator password, so MacSweeper won't touch them. To remove one, click the magnifier to find it in Finder, drag it to the Trash and enter your password. If unsure, leave it; it does no harm.",
+
     # —— 外观 ——
     "外观": "Appearance",
     "外观：跟随系统 / 浅色 / 深色": "Appearance: system / light / dark",

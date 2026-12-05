@@ -284,9 +284,70 @@ enum UnknownFinder {
         return names
     }
 
-    static func find(in home: URL = FileManager.default.homeDirectoryForCurrentUser, known: Set<String>) -> [URL] {
+    /// “资料库 / Application Support”里苹果系统自己的文件夹（名字不带 com.apple 的那些）
+    static let appleSupport: Set<String> = [
+        "addressbook", "callhistorydb", "callhistorytransactions", "clouddocs", "knowledge", "icloud", "mobilesync",
+        "fileprovider", "crashreporter", "dock", "syncservices", "icdd", "networkserviceproxy", "diskimages", "animoji",
+        "accessibility", "appstore", "contextstoreagent", "differentialprivacy", "facetime", "identityservices",
+        "locationaccessstored", "notificationcenter", "quick look", "sharedfilelist", "siri", "tipsd", "transparencyd",
+        "trustd", "videosubscriptionsd", "homeenergyd", "com.apple.sharedfilelist", "default", "controlcenter", "configurationprofiles",
+        "automator", "script editor", "iphone simulator", "xcode", "developer", "garageband", "imovie", "logic", "final cut pro",
+    ]
+
+    /// “资料库 / Application Support”里认不出主人的文件夹：不是苹果的、没有规则管着、名字也对不上任何装着的 App
+    static func findInAppSupport(_ dir: URL = Scanner.expand("~/Library/Application Support"), knownByRules: Set<String>,
+                                 inventory: AppInventory.Snapshot) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        let idParts = Set(inventory.ids.flatMap { $0.split(separator: ".").map(String.init) }.filter { $0.count >= 3 })
+        return names.filter { name in
+            let n = name.lowercased()
+            if name.hasPrefix(".") || n.hasPrefix("com.apple.") || appleSupport.contains(n) || knownByRules.contains(n) { return false }
+            if inventory.ids.contains(n) || inventory.names.contains(n) || idParts.contains(n) { return false }
+            // 名字是某个 App 的 ID 开头或带着它（com.foo.bar.helper ↔ com.foo.bar），或者和 App 名字互相包含（至少 4 个字）
+            if inventory.ids.contains(where: { $0.hasPrefix(n + ".") || n.hasPrefix($0 + ".") }) { return false }
+            if n.count >= 4, inventory.names.contains(where: { $0.count >= 4 && ($0.contains(n) || n.contains($0)) }) { return false }
+            // 文件夹名是好几段的 ID（com.xxx.yyy）但对不上：归“已卸载 App 的残留”那条规则管，不重复列
+            if LeftoverFinder.bundleID(fromName: name, isGroup: false) != nil { return false }
+            return true
+        }
+        .map { dir.appendingPathComponent($0) }
+        .filter { url in
+            var isDir: ObjCBool = false
+            return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
+        }
+    }
+
+    /// 规则里提到的“Application Support/<名字>”
+    static func ruleSupportFolders(_ rules: [Rule]) -> Set<String> {
+        var names = Set<String>()
+        for path in rules.flatMap(\.target.mentionedPaths) {
+            guard let r = path.range(of: "/Library/Application Support/"),
+                  let first = path[r.upperBound...].split(separator: "/").first else { continue }
+            names.insert(first.lowercased())
+        }
+        return names
+    }
+
+    /// 去掉点、横线、下划线、空格再比，“.qoder-cn” 才对得上 “Qoder CN”
+    static func plain(_ s: String) -> String {
+        s.lowercased().filter { !".-_ ".contains($0) }
+    }
+
+    /// 隐藏文件夹的名字对得上某个装着的 App（互相包含，至少 4 个字）
+    static func matchesInstalledApp(_ folder: String, appNames: Set<String>) -> Bool {
+        let n = plain(folder)
+        guard n.count >= 4 else { return false }
+        return appNames.contains { name in
+            let a = plain(name)
+            return a.count >= 4 && (a.contains(n) || n.contains(a))
+        }
+    }
+
+    static func find(in home: URL = FileManager.default.homeDirectoryForCurrentUser, known: Set<String>,
+                     appNames: Set<String> = []) -> [URL] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
-        return names.filter { $0.hasPrefix(".") && !known.contains($0) && !wellKnown.contains($0) }
+        return names.filter { $0.hasPrefix(".") && !known.contains($0) && !wellKnown.contains($0)
+                              && !matchesInstalledApp($0, appNames: appNames) }
             .map { home.appendingPathComponent($0) }
             .filter { url in
                 var isDir: ObjCBool = false

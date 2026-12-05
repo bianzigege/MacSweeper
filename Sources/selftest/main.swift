@@ -710,6 +710,20 @@ group("深度卸载：什么时候清权限记录") {
     check(!UninstallItem.Kind.shared.removable && !UninstallItem.Kind.systemLevel.removable, "深度卸载也不动：别的 App 共用的、系统级的")
 }
 
+group("不认识：资料库里的程序数据、按 App 名字比对") {
+    let dir = makeDir("fakesupport")
+    for name in ["Mystery Labs", "Slack", "com.apple.TCC", "AddressBook", "Claude", "com.gone.app.helper", "RuleCovered", "QoderData"] { _ = makeDir("fakesupport/" + name) }
+    let inv: AppInventory.Snapshot = (ids: ["com.tinyspeck.slackmacgap", "com.anthropic.claudefordesktop"], names: ["slack", "claude", "qoder cn"])
+    let found = Set(UnknownFinder.findInAppSupport(dir, knownByRules: ["rulecovered"], inventory: inv).map(\.lastPathComponent))
+    check(found == ["Mystery Labs", "QoderData"], "只列认不出主人的（实际：\(found.sorted())）")
+    check(UnknownFinder.matchesInstalledApp(".qoder-cn", appNames: ["qoder cn"]), ".qoder-cn 对得上 Qoder CN")
+    check(UnknownFinder.matchesInstalledApp(".chatcut", appNames: ["chatcut"]), ".chatcut 对得上 ChatCut")
+    check(!UnknownFinder.matchesInstalledApp(".hermes", appNames: ["slack", "claude"]), ".hermes 对不上任何 App，算不认识")
+    check(!UnknownFinder.matchesInstalledApp(".go", appNames: ["google chrome"]), "名字太短的不拿去比，免得乱对上")
+    let rules = [Rule(id: "t", name: "t", category: "t", safety: .safe, detail: "", target: .contents(of: "~/Library/Application Support/ChatCut/cache"))]
+    check(UnknownFinder.ruleSupportFolders(rules) == ["chatcut"], "规则里提到的程序数据文件夹算认识")
+}
+
 // MARK: - 结果
 
 print("")

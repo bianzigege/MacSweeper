@@ -239,7 +239,7 @@ struct UninstallSheet: View {
                                 Text(L(title)).font(.callout.weight(.semibold)).foregroundStyle(color).padding(.top, 4)
                                 ForEach(items) { itemRow($0) }
                                 if kind == .systemLevel {
-                                    Text(L("这些需要管理员权限，MacSweeper 不会动。卸载后如果不需要了，可以在终端运行 sudo rm 加上路径删除；不确定的话留着也没关系。"))
+                                    Text(L("这些在系统目录里，要管理员密码，MacSweeper 不会自己动。想删的话，点右边的放大镜在访达里找到它，拖进废纸篓并输入密码；不确定就留着，不影响使用。"))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }

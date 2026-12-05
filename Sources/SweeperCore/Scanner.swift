@@ -234,7 +234,11 @@ public enum Scanner {
         case let .brokenLinks(dirs):
             return BrokenLinkFinder.find(in: dirs)
         case .unknownFolders:
-            return UnknownFinder.find(known: UnknownFinder.ruleFolders(RuleBook.all)).map { Candidate(url: $0) }
+            let rules = RuleBook.all
+            let inv = inventory ?? AppInventory.scan()
+            let hidden = UnknownFinder.find(known: UnknownFinder.ruleFolders(rules), appNames: inv.names)
+            let support = UnknownFinder.findInAppSupport(knownByRules: UnknownFinder.ruleSupportFolders(rules), inventory: inv)
+            return (hidden + support).map { Candidate(url: $0) }
         default:
             return urls(for: target, unreadable: &unreadable, inventory: inventory).map { Candidate(url: $0) }
         }

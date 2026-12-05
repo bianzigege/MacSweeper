@@ -142,7 +142,7 @@ public struct Rule: Sendable, Identifiable {
         case .uninstalledTools: return L("工具的 App 已经不在“应用程序”里，这些是它固定会留下的文件夹")
         case .olderVersions: return L("同一个目录下按版本号命名的文件夹，只保留最新的")
         case .brokenLinks: return L("命令链接指向的文件已经不存在")
-        case .unknownFolders: return L("主目录里名字以点开头的隐藏文件夹，超过 100MB，而且不在 MacSweeper 认识的名单里")
+        case .unknownFolders: return L("超过 100MB，没有哪条规则管着它，名字也对不上电脑上装着的任何 App")
         }
     }
 
@@ -287,8 +287,8 @@ public enum RuleBook {
              target: .contents(of: "~/.cache")),
 
         // MARK: 不认识：只列出来，不提供删除
-        Rule(id: unknownID, name: "不认识的隐藏文件夹", category: "不认识", safety: .reportOnly,
-             detail: "这些文件夹 MacSweeper 认不出是哪个程序的、里面是什么，所以不会动。想知道能不能删，可以用“导出清单”或把名字拿去问 AI",
+        Rule(id: unknownID, name: "不认识的文件夹", category: "不认识", safety: .reportOnly,
+             detail: "主目录里的隐藏文件夹和“资料库”里的程序数据文件夹中，MacSweeper 认不出是哪个程序的那些，所以不会动。想知道能不能删，可以用“导出清单”或把名字拿去问 AI",
              target: .unknownFolders(minBytes: 100_000_000)),
 
         // MARK: 只报告，不自动删
