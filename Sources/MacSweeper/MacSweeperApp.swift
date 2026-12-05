@@ -43,7 +43,7 @@ struct MacSweeperApp: App {
             } icon: {
                 Image(systemName: menuBar.isLow ? "internaldrive.fill" : "internaldrive")
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(menuBar.isLow ? Color.orange : Color.primary)
+                    .foregroundStyle(menuBar.isLow ? Level.review : Color.primary)
             }
             .labelStyle(.titleAndIcon)
         }
@@ -73,14 +73,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         UserDefaults.standard.register(defaults: [Self.watchTrashKey: true, MenuBarModel.remindKey: true])
         updateTrashWatching()
         // 有时启动后只在菜单栏放了图标、没弹主窗口，用户以为没打开。稍等一下检查，没有窗口就开一个
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { Self.ensureMainWindow() }
+        for delay in [1.2, 3.0] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { Self.ensureMainWindow() } }
     }
 
     /// 屏幕上没有 MacSweeper 的主窗口就打开一个：给自己发一个“重新打开”事件，
     /// 和在程序坞里点图标、在访达里双击 App 是同一个效果。窗口被缩到程序坞里的，就把它放出来
     static func ensureMainWindow() {
         let mains = NSApp.windows.filter { $0.styleMask.contains(.titled) && !($0 is NSPanel) }
-        if mains.contains(where: \.isVisible) { return }
+        if let shown = mains.first(where: \.isVisible) {
+            // 窗口有，但可能开在别的桌面上（从后台被打开时会这样），当前屏幕看不到：挪到当前桌面、放到最前
+            if !shown.isOnActiveSpace {
+                let old = shown.collectionBehavior
+                shown.collectionBehavior.insert(.moveToActiveSpace)
+                shown.orderFrontRegardless()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { shown.collectionBehavior = old }
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            return
+        }
         if let small = mains.first(where: \.isMiniaturized) {
             small.deminiaturize(nil)
         } else {

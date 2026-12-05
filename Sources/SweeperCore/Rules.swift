@@ -48,6 +48,24 @@ public enum Target: Sendable {
     case olderVersions([String])
     /// 这些目录里指向已不存在文件的命令链接
     case brokenLinks([String])
+    /// 主目录里 MacSweeper 不认识的隐藏文件夹（超过 minBytes 才列）：只列出来，不判断能不能删
+    case unknownFolders(minBytes: Int64)
+}
+
+extension Target {
+    /// 这条规则提到的固定路径（~ 开头或完整路径）。用来判断一个文件夹是不是“已经有规则管着”
+    public var mentionedPaths: [String] {
+        switch self {
+        case let .contents(of: p, _): return [p]
+        case let .paths(ps): return ps
+        case let .files(in: d, _): return [d]
+        case let .chromiumCaches(roots, _): return roots
+        case let .olderVersions(dirs), let .brokenLinks(dirs): return dirs
+        case let .uninstalledTools(traces): return traces.flatMap(\.paths)
+        case .codexSessions: return [RuleBook.codexHome]
+        case .leftovers, .largeFiles, .projectDependencies, .staleProjects, .unknownFolders: return []
+        }
+    }
 }
 
 extension Target {
@@ -61,8 +79,8 @@ extension Target {
         case let .files(in: dir, _): return Self.isPersonal(dir)
         case let .chromiumCaches(roots, _): return roots.contains(where: Self.isPersonal)
         case let .olderVersions(dirs), let .brokenLinks(dirs): return dirs.contains(where: Self.isPersonal)
-        case .leftovers, .codexSessions, .uninstalledTools:
-            return false
+        case .leftovers, .codexSessions, .uninstalledTools, .unknownFolders:
+            return false   // “不认识”只看主目录第一层的隐藏文件夹，不进桌面、文稿、下载
         }
     }
 
@@ -124,6 +142,7 @@ public struct Rule: Sendable, Identifiable {
         case .uninstalledTools: return L("工具的 App 已经不在“应用程序”里，这些是它固定会留下的文件夹")
         case .olderVersions: return L("同一个目录下按版本号命名的文件夹，只保留最新的")
         case .brokenLinks: return L("命令链接指向的文件已经不存在")
+        case .unknownFolders: return L("主目录里名字以点开头的隐藏文件夹，超过 100MB，而且不在 MacSweeper 认识的名单里")
         }
     }
 
@@ -169,6 +188,8 @@ public enum RuleBook {
 
     /// 内置规则 + 自定义规则。每次用到都重新读自定义规则文件，改完重新扫描就生效
     public static var all: [Rule] { builtIn + CustomRules.load().rules }
+    /// “不认识”那一条规则的 ID。界面把它单独放一组，不和“不能删除”混在一起
+    public static let unknownID = "unknown-folders"
     public static let builtIn: [Rule] = general + aiTools
 
     /// 苹果系统自带的缓存。大部分以 com.apple. 开头，下面这些不带前缀，但也是系统的：
@@ -264,6 +285,11 @@ public enum RuleBook {
         Rule(id: "dot-cache", name: "~/.cache 通用缓存", category: "开发", safety: .review,
              detail: "命令行工具的缓存，可能包含下载好的 AI 模型等大文件，请先看清楚",
              target: .contents(of: "~/.cache")),
+
+        // MARK: 不认识：只列出来，不提供删除
+        Rule(id: unknownID, name: "不认识的隐藏文件夹", category: "不认识", safety: .reportOnly,
+             detail: "这些文件夹 MacSweeper 认不出是哪个程序的、里面是什么，所以不会动。想知道能不能删，可以用“导出清单”或把名字拿去问 AI",
+             target: .unknownFolders(minBytes: 100_000_000)),
 
         // MARK: 只报告，不自动删
         Rule(id: "wechat", name: "微信数据（全部）", category: "大应用", safety: .reportOnly,

@@ -80,7 +80,7 @@ struct DuplicatesView: View {
     private var list: some View {
         List {
             if let notice = model.notice {
-                Label(notice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(.orange)
+                Label(notice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(Level.review)
             }
             if let r = model.lastReport, r.trashedCount > 0 {
                 DoneCard(title: L("已将 %ld 个重复文件（%@）移到废纸篓", r.trashedCount, formatBytes(r.trashedBytes)),
@@ -118,7 +118,7 @@ struct DuplicatesView: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    if file.url == group.suggestedKeep.url { Tag(L("建议保留"), .green) }
+                    if file.url == group.suggestedKeep.url { Tag(L("建议保留"), Brand.blue) }
                 }
                 Text(file.url.deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
                     .font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

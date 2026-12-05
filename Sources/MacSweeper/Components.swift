@@ -8,9 +8,9 @@ struct SafetyBadge: View {
 
     var body: some View {
         let (text, color): (String, Color) = switch safety {
-        case .safe: ("可放心清理", .green)
-        case .review: ("需确认", .orange)
-        case .reportOnly: ("只报告", .blue)
+        case .safe: ("可随时清理", Level.safe)
+        case .review: ("需重点查看", Level.review)
+        case .reportOnly: ("不能删除", Level.never)
         }
         Text(L(text))
             .font(.caption2.weight(.medium)).foregroundStyle(color)
@@ -84,19 +84,18 @@ struct CollapsibleHeader<Content: View>: View {
 struct ConsequenceBadge: View {
     let consequence: Consequence
 
-    /// 只用品牌蓝，靠深浅和图标分轻重：
-    /// 会自动重建 = 浅蓝底；要重新下载 = 蓝色描边；找不回来 = 实心蓝底白字，最醒目
+    /// 和分类用同一套颜色：会自动重建 = 蓝；要重新下载 = 黄；找不回来 = 红底白字，最醒目。各带一个图标，不只靠颜色
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 4)
+        let color = consequence == .rebuilt ? Level.safe : consequence == .redownload ? Level.review : Level.never
         HStack(spacing: 3) {
             Image(systemName: Self.icon(consequence))
             Text(Self.shortText(consequence))
         }
         .font(.caption2.weight(consequence == .lost ? .bold : .medium))
-        .foregroundStyle(consequence == .lost ? Color.white : Brand.blue)
+        .foregroundStyle(consequence == .lost ? Color.white : color)
         .padding(.horizontal, 5).padding(.vertical, 1)
-        .background(consequence == .lost ? Brand.solid : consequence == .rebuilt ? Brand.blue.opacity(0.12) : .clear, in: shape)
-        .overlay(shape.strokeBorder(Brand.blue.opacity(consequence == .redownload ? 0.7 : 0), lineWidth: 1))
+        .background(consequence == .lost ? Level.neverSolid : color.opacity(0.14), in: shape)
     }
 
     static func icon(_ c: Consequence) -> String {
@@ -155,16 +154,18 @@ struct FileKindTag: View {
     let kind: FileDetail.Kind
 
     var body: some View {
-        let (text, color): (String, Color) = switch kind {
-        case .video: ("视频", .purple)
-        case .image: ("图片", .green)
-        case .audio: ("音频", .pink)
-        case .installer: ("安装包/镜像", .orange)
-        case .archive: ("压缩包", .orange)
-        case .virtualMachine: ("虚拟机", .blue)
-        case .document: ("文档", .teal)
-        case .database: ("数据库", .gray)
-        case .other: ("其他", .gray)
+        // 文件类型只是说明，不表示能不能删，统一用灰色，不和红黄蓝抢
+        let color = Color.secondary
+        let text: String = switch kind {
+        case .video: "视频"
+        case .image: "图片"
+        case .audio: "音频"
+        case .installer: "安装包/镜像"
+        case .archive: "压缩包"
+        case .virtualMachine: "虚拟机"
+        case .document: "文档"
+        case .database: "数据库"
+        case .other: "其他"
         }
         Text(L(text)).font(.caption2.weight(.medium)).foregroundStyle(color)
             .padding(.horizontal, 5).padding(.vertical, 1)
@@ -302,7 +303,7 @@ struct FeedbackMenu: View {
 }
 
 /// 品牌色：只用蓝和白两种。和图标、海报、分享页是同一个蓝。
-/// “删了会怎样”三个标签也只用这个蓝，靠深浅区分轻重（见 ConsequenceBadge）
+/// “能不能删”另用一套红黄蓝灰，见 Level
 enum Brand {
     /// 文字、按钮、勾选框用的蓝：深色模式下亮一点，看得清
     static let blue = Color(nsColor: NSColor(name: nil) { look in
@@ -341,10 +342,10 @@ struct DoneCard: View {
             }
             ForEach(Array(failures.prefix(5).enumerated()), id: \.offset) { _, f in
                 Text("· " + f.reason + "：" + f.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(Level.review).fixedSize(horizontal: false, vertical: true)
             }
             if failures.count > 5 {
-                Text(L("还有 %ld 项没能移走", failures.count - 5)).font(.caption).foregroundStyle(.orange)
+                Text(L("还有 %ld 项没能移走", failures.count - 5)).font(.caption).foregroundStyle(Level.review)
             }
         }
         .padding(14)
@@ -352,4 +353,24 @@ struct DoneCard: View {
         .background(Brand.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Brand.blue.opacity(0.35)))
     }
+}
+
+/// “能不能删”的颜色，全软件只有这一套：
+/// 蓝 = 可以随时清理；黄 = 需要重点查看；红 = 不能删除 / 找不回来；灰 = 正在使用先别动、不认识、只是说明
+enum Level {
+    static let safe = Brand.blue
+    /// 黄：浅色模式用深一点的琥珀色（白底上纯黄看不清），深色模式用亮黄
+    static let review = Color(nsColor: NSColor(name: nil) { look in
+        look.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 1.0, green: 0.80, blue: 0.20, alpha: 1)
+            : NSColor(srgbRed: 0.72, green: 0.50, blue: 0.0, alpha: 1)
+    })
+    static let never = Color(nsColor: NSColor(name: nil) { look in
+        look.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 1.0, green: 0.42, blue: 0.40, alpha: 1)
+            : NSColor(srgbRed: 0.82, green: 0.18, blue: 0.18, alpha: 1)
+    })
+    /// 红色实心底（上面放白字）
+    static let neverSolid = Color(red: 0.82, green: 0.18, blue: 0.18)
+    static let busy = Color.secondary
 }

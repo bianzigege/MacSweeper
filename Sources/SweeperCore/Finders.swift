@@ -256,3 +256,42 @@ public enum AppInventory {
         return String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
     }
 }
+
+// MARK: - 不认识的隐藏文件夹
+
+/// 主目录第一层、名字以点开头的文件夹里，MacSweeper 不认识的那些。
+/// 认识 = 有规则管着，或者是常见的系统 / 开发工具文件夹。只负责“列出来”，从不建议删除
+enum UnknownFinder {
+    /// 常见的、一看就知道是什么的隐藏文件夹：系统的、命令行和开发工具的。它们不是垃圾，也不算“不认识”
+    static let wellKnown: Set<String> = [
+        ".Trash", ".ssh", ".gnupg", ".config", ".local", ".cache", ".cups", ".zsh_sessions", ".bash_sessions",
+        ".npm", ".nvm", ".yarn", ".pnpm-store", ".bun", ".cargo", ".rustup", ".gradle", ".m2", ".docker", ".kube",
+        ".vscode", ".cursor", ".swiftpm", ".cocoapods", ".gem", ".rbenv", ".pyenv", ".conda", ".ollama", ".android",
+        ".oh-my-zsh", ".git", ".aws", ".azure", ".terraform.d", ".dotnet", ".nuget", ".deno", ".expo", ".ipython",
+        ".jupyter", ".matplotlib", ".claude", ".codex",
+    ]
+
+    /// 已经有规则管着的隐藏文件夹名字（取每条规则路径里 ~/ 后面的第一段）
+    static func ruleFolders(_ rules: [Rule]) -> Set<String> {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        var names = Set<String>()
+        for path in rules.flatMap(\.target.mentionedPaths) {
+            var p = path
+            if p.hasPrefix(home + "/") { p = "~/" + p.dropFirst(home.count + 1) }
+            guard p.hasPrefix("~/"), let first = p.dropFirst(2).split(separator: "/").first, first.hasPrefix(".") else { continue }
+            names.insert(String(first))
+        }
+        return names
+    }
+
+    static func find(in home: URL = FileManager.default.homeDirectoryForCurrentUser, known: Set<String>) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
+        return names.filter { $0.hasPrefix(".") && !known.contains($0) && !wellKnown.contains($0) }
+            .map { home.appendingPathComponent($0) }
+            .filter { url in
+                var isDir: ObjCBool = false
+                let v = try? url.resourceValues(forKeys: [.isSymbolicLinkKey])
+                return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue && v?.isSymbolicLink != true
+            }
+    }
+}

@@ -356,7 +356,8 @@ public enum Uninstaller {
     }
 
     /// 卸载：只移到废纸篓。执行前再检查一遍（受保护、正在运行），开机自启项先停掉
-    public static func uninstall(_ plan: UninstallPlan, selected: Set<URL>) -> CleanReport {
+    /// - resetPermissions：深度卸载时，App 本体移走后顺手清掉它在“隐私与安全性”里的权限记录
+    public static func uninstall(_ plan: UninstallPlan, selected: Set<URL>, resetPermissions: Bool = false) -> CleanReport {
         let app = AppCatalog.info(for: plan.app.url)
         let session = TrashSession(kind: .uninstall, title: L("卸载 %@", app.name))
         if app.protection != nil {
@@ -380,7 +381,28 @@ public enum Uninstaller {
             let moved = session.trash(item.url, bytes: item.bytes, target: item.kind == .bundle ? .app : .file)
             if moved == nil && item.kind == .bundle { recentLock.lock(); recent[key] = nil; recentLock.unlock() }
         }
+        if resetPermissions, let id = app.bundleID, shouldResetPermissions(bundleID: id, bundleStillThere: FileManager.default.fileExists(atPath: plan.app.url.path),
+                                                                        otherCopyInstalled: NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil) {
+            resetPrivacyPermissions(bundleID: id)
+        }
         return session.finish()
+    }
+
+    /// 只有 App 本体真的移走了、电脑上也没有另一份同 ID 的 App，才清权限记录；苹果自己的 App 永远不清
+    static func shouldResetPermissions(bundleID: String, bundleStillThere: Bool, otherCopyInstalled: Bool) -> Bool {
+        !bundleStillThere && !otherCopyInstalled && !bundleID.isEmpty && !bundleID.lowercased().hasPrefix("com.apple.")
+    }
+
+    /// 清掉这个 App 的隐私权限记录（相机、麦克风、文件夹等）。用系统自带的 tccutil，只针对这一个 App
+    static func resetPrivacyPermissions(bundleID: String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        p.arguments = ["reset", "All", bundleID]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return }
+        p.waitUntilExit()
+        OperationLog.write("PERMISSIONS \(bundleID) 的隐私权限记录已清除（\(p.terminationStatus == 0 ? "成功" : "没成功"))")
     }
 
     static func stopLaunchAgent(_ plist: URL) {

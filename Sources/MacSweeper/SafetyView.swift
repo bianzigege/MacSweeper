@@ -20,7 +20,7 @@ struct SafetyView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Image(systemName: "checkmark.shield").font(.title).foregroundStyle(.green)
+                Image(systemName: "checkmark.shield").font(.title).foregroundStyle(Brand.blue)
                 Text(L("MacSweeper 怎么保证安全")).font(.title2.weight(.semibold))
                 Spacer()
                 Button(L("关闭")) { dismiss() }.keyboardShortcut(.cancelAction)

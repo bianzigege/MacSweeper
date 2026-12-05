@@ -199,6 +199,8 @@ public enum Scanner {
             // 只报告的规则可以看主目录以外（比如“应用程序”里的旧版备份），反正不会去删
             guard rule.safety == .reportOnly || PathGuard.isAllowed(c.url) else { return nil }
             let size = sizes.size(of: c.url)
+            // “不认识”的文件夹太小就不列，免得一长串
+            if case let .unknownFolders(minBytes) = rule.target, size < minBytes { return nil }
             // 失效链接本身几乎不占空间，但仍然要列出来
             if case .brokenLinks = rule.target {} else { guard size > 0 else { return nil } }
             let modified = c.modified
@@ -231,6 +233,8 @@ public enum Scanner {
             return VersionFinder.olderVersions(in: dirs)
         case let .brokenLinks(dirs):
             return BrokenLinkFinder.find(in: dirs)
+        case .unknownFolders:
+            return UnknownFinder.find(known: UnknownFinder.ruleFolders(RuleBook.all)).map { Candidate(url: $0) }
         default:
             return urls(for: target, unreadable: &unreadable, inventory: inventory).map { Candidate(url: $0) }
         }
@@ -277,7 +281,7 @@ public enum Scanner {
         case let .largeFiles(minBytes):
             return LargeFileFinder.find(minBytes: minBytes)
 
-        case .projectDependencies, .staleProjects, .codexSessions, .uninstalledTools, .olderVersions, .brokenLinks:
+        case .projectDependencies, .staleProjects, .codexSessions, .uninstalledTools, .olderVersions, .brokenLinks, .unknownFolders:
             return []   // 在 candidates 里处理
         }
     }

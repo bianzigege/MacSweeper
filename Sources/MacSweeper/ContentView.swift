@@ -271,13 +271,13 @@ struct ContentView: View {
         List {
             if let notice = model.notice {
                 Label(notice, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.orange).padding(.vertical, 6)
+                    .font(.callout).foregroundStyle(Level.review).padding(.vertical, 6)
             }
             if model.query.isEmpty { summaryCard }
             if !model.customProblems.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("自定义规则有问题，下面这些没有生效：", systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout.weight(.medium)).foregroundStyle(.orange)
+                        .font(.callout.weight(.medium)).foregroundStyle(Level.review)
                     ForEach(model.customProblems, id: \.self) { Text("· " + $0).font(.callout) }
                     Button("打开自定义规则文件") { model.openCustomRules() }.padding(.top, 2)
                 }
@@ -290,8 +290,8 @@ struct ContentView: View {
             if !model.query.isEmpty && model.results.allSatisfy({ !model.matches($0) }) {
                 Text(L("没有找到和“%@”有关的项目", model.query)).foregroundStyle(.secondary).padding(.vertical, 20)
             }
-            section(.safe, title: "可放心清理", icon: "checkmark.seal.fill", color: .green)
-            section(.review, title: "需确认", icon: "exclamationmark.triangle.fill", color: .orange)
+            section(.safe, title: "可随时清理", icon: "checkmark.seal.fill", color: Level.safe)
+            section(.review, title: "需重点查看", icon: "exclamationmark.triangle.fill", color: Level.review)
             if model.reportsPending {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -300,7 +300,8 @@ struct ContentView: View {
                 }
                 .padding(.vertical, 6)
             }
-            section(.reportOnly, title: "只报告，请在对应 App 里清理", icon: "info.circle.fill", color: .blue)
+            section(.reportOnly, title: "不能删除，请在对应 App 里清理", icon: "hand.raised.fill", color: Level.never)
+            unknownSection
             if !model.toolGroups.isEmpty {
                 Text("AI 工具与项目")
                     .font(.title3.bold())
@@ -325,9 +326,25 @@ struct ContentView: View {
         .listStyle(.inset)
     }
 
+    /// “不认识”：工具认不出来的隐藏文件夹，单独一组，灰色，只列出来
+    @ViewBuilder private var unknownSection: some View {
+        let rows = model.results.filter { $0.rule.id == RuleBook.unknownID && model.matches($0) }
+        if !rows.isEmpty {
+            Section {
+                if !model.isCollapsed("unknown") { ForEach(rows) { RuleRow(result: $0) } }
+            } header: {
+                CollapsibleHeader(key: "unknown", count: rows.count) {
+                    Label(L("不认识，只列出来"), systemImage: "questionmark.circle.fill").foregroundStyle(Level.busy)
+                    Spacer()
+                    Text(formatBytes(rows.reduce(0) { $0 + $1.bytes }))
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func section(_ safety: Safety, title: String, icon: String, color: Color) -> some View {
-        let rows = model.results(for: safety)
+        let rows = model.results(for: safety).filter { $0.rule.id != RuleBook.unknownID }
         let key = safety.rawValue
         if !rows.isEmpty {
             Section {

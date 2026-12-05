@@ -105,7 +105,16 @@ final class UninstallModel: ObservableObject {
         }
     }
 
-    func cancelPlan() { plan = nil }
+    func cancelPlan() { plan = nil; deep = false }
+
+    /// 深度卸载：把找到的、能删的相关文件全部勾上（包括可能有你数据的、按名字猜的），卸载后清掉它的权限记录。
+    /// 同厂商其他 App 共用的、系统级的仍然不动
+    @Published var deep = false {
+        didSet {
+            guard let plan, deep != oldValue else { return }
+            chosen = Set(plan.items.filter { deep ? $0.kind.removable : $0.kind.selectedByDefault }.map(\.url))
+        }
+    }
 
     func toggle(_ item: UninstallItem) {
         guard item.kind != .bundle, item.kind.removable else { return }
@@ -149,14 +158,16 @@ final class UninstallModel: ObservableObject {
     func uninstall() {
         guard let plan else { return }
         let selected = chosen
+        let deep = self.deep
         self.plan = nil
+        self.deep = false
         busyText = L("正在卸载 %@…", plan.app.name)
         if plan.app.needsPassword {
             busyText = L("正在卸载 %@。访达会弹出窗口要你输入电脑密码；第一次还会问能不能让 MacSweeper 控制访达，点“好”", plan.app.name)
         }
         Task {
             let report = await Task.detached(priority: .userInitiated) {
-                Uninstaller.uninstall(plan, selected: selected)
+                Uninstaller.uninstall(plan, selected: selected, resetPermissions: deep)
             }.value
             lastReport = report
             NotificationCenter.default.post(name: .trashChanged, object: nil)

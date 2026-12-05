@@ -34,7 +34,7 @@ struct RuleRow: View {
     private func quitButtons(_ app: String) -> some View {
         HStack(spacing: 8) {
             Label(L("%@正在运行", app), systemImage: "lock.fill")
-                .font(.caption).foregroundStyle(.orange)
+                .font(.caption).foregroundStyle(Level.review)
             if result.rule.safety == .safe {
                 Button(L("退出%@并清理", app)) { quitThenClean = true; confirmQuit = true }
                     .buttonStyle(.borderedProminent).controlSize(.small)
@@ -66,23 +66,24 @@ struct RuleRow: View {
                     case .needsView:
                         // 需确认：先展开看一眼，才能整类勾选
                         Button { withAnimation(.easeOut(duration: 0.15)) { expanded = true }; model.markViewed(result.id) } label: {
-                            Image(systemName: "square.dotted").font(.system(size: 15)).foregroundStyle(.orange)
+                            Image(systemName: "square.dotted").font(.system(size: 15)).foregroundStyle(Level.review)
                         }
                         .buttonStyle(.borderless)
                         .help(L("需确认的项目要先展开看一眼，再整类勾选"))
                     case .perItemOnly:
-                        Image(systemName: "square.dashed").font(.system(size: 15)).foregroundStyle(.red)
+                        Image(systemName: "square.dashed").font(.system(size: 15)).foregroundStyle(Level.never)
                             .help(L("这类删了找不回来，只能展开后逐项勾选"))
                     }
                 } else if result.rule.safety == .reportOnly {
                     Image(systemName: "hand.raised").foregroundStyle(.secondary).frame(width: 15)
                 } else {
-                    Image(systemName: "lock.fill").foregroundStyle(.orange).frame(width: 15)
+                    Image(systemName: "lock.fill").foregroundStyle(Level.review).frame(width: 15)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(L(result.rule.name)).font(.body.weight(.medium))
-                        ConsequenceBadge(consequence: result.rule.consequence)
+                        // “不认识”的不下结论：工具不知道它是什么，也就不知道删了会怎样
+                        if result.rule.id != RuleBook.unknownID { ConsequenceBadge(consequence: result.rule.consequence) }
                         if result.rule.tool != nil {
                             SafetyBadge(safety: result.rule.safety)
                         } else {
@@ -96,7 +97,7 @@ struct RuleRow: View {
                     if let app = result.blocker {
                         if !model.canQuitApps(for: result) {
                             Label(L("%@正在运行，退出后点“重新扫描”才能清理", app), systemImage: "lock.fill")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption).foregroundStyle(Level.review)
                         } else {
                             quitButtons(app)
                         }
@@ -107,7 +108,7 @@ struct RuleRow: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if !result.unreadable.isEmpty {
-                        Text("没有权限读取").font(.caption).foregroundStyle(.orange)
+                        Text("没有权限读取").font(.caption).foregroundStyle(Level.review)
                     }
                 }
                 Spacer()
@@ -196,7 +197,7 @@ struct RuleRow: View {
                     Text(fileDetailLine(d)).font(.caption2).foregroundStyle(.secondary)
                     if d.inICloud {
                         Label(L("在 iCloud 里：移到废纸篓后，你所有设备上都会消失"), systemImage: "icloud")
-                            .font(.caption2).foregroundStyle(.orange)
+                            .font(.caption2).foregroundStyle(Level.review)
                     }
                 }
                 // 有显示名的（如“tk-creator › node_modules”）给出完整路径，否则给所在文件夹

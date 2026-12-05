@@ -53,7 +53,7 @@ struct UninstallView: View {
     private var appList: some View {
         List(selection: $model.selection) {
             if let notice = model.notice {
-                Label(notice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(.orange)
+                Label(notice, systemImage: "info.circle.fill").font(.callout).foregroundStyle(Level.review)
             }
             if let report = model.lastReport { resultBanner(report) }
             ForEach(model.visibleApps) { app in
@@ -79,7 +79,7 @@ struct UninstallView: View {
             if !model.lastBundleRemoved {
                 // App 本体还在：不能说“已卸载”
                 Label(L("%@ 没有卸载成功，App 还在“应用程序”里", model.lastUninstalled ?? ""), systemImage: "exclamationmark.triangle.fill")
-                    .font(.headline).foregroundStyle(.orange)
+                    .font(.headline).foregroundStyle(Level.review)
             }
             if r.trashedCount > 0 {
                 DoneCard(title: model.lastBundleRemoved
@@ -90,7 +90,7 @@ struct UninstallView: View {
             } else {
                 ForEach(Array(r.failures.prefix(5).enumerated()), id: \.offset) { _, f in
                     Text("· " + f.reason + "：" + f.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                        .font(.callout).foregroundStyle(.orange)
+                        .font(.callout).foregroundStyle(Level.review)
                 }
             }
         }
@@ -142,7 +142,7 @@ struct AppRow: View {
                     if let v = app.version { Text(v).font(.caption).foregroundStyle(.secondary) }
                     tags
                 }
-                Text(lastUsedText).font(.caption).foregroundStyle(app.isUnused ? .orange : .secondary)
+                Text(lastUsedText).font(.caption).foregroundStyle(app.isUnused ? Level.review : Color.secondary)
             }
             Spacer()
             Text(size.map(formatBytes) ?? "…").monospacedDigit().foregroundStyle(.secondary)
@@ -158,15 +158,15 @@ struct AppRow: View {
     }
 
     @ViewBuilder private var tags: some View {
-        if app.isUnused && app.protection == nil { Tag(L("很久没用"), .orange) }
+        if app.isUnused && app.protection == nil { Tag(L("很久没用"), Level.review) }
         switch app.protection {
         case .system: Tag(L("系统自带"), .secondary)
         case .itself: Tag(L("MacSweeper 自己"), .secondary)
-        case .userList: Tag(L("已保护"), .blue)
+        case .userList: Tag(L("已保护"), Level.safe)
         case nil: EmptyView()
         }
         if app.needsPassword && app.protection == nil { Tag(L("需要密码"), .secondary) }
-        if app.homebrewCask != nil { Tag("Homebrew", .purple) }
+        if app.homebrewCask != nil { Tag("Homebrew", .secondary) }
     }
 }
 
@@ -188,11 +188,11 @@ struct UninstallSheet: View {
     @State private var confirmData = false
 
     private static let groups: [(UninstallItem.Kind, String, Color)] = [
-        (.bundle, "一定会删 · App 本体", .green),
-        (.matched, "默认勾选 · ID 完全对得上的缓存和设置", .green),
-        (.launchAgent, "默认勾选 · 开机自启项（会先停掉）", .green),
-        (.userData, "需要你确认 · 可能有你的数据", .orange),
-        (.guessed, "需要你确认 · 按名字找到的，不确定是不是它的", .orange),
+        (.bundle, "一定会删 · App 本体", Level.safe),
+        (.matched, "默认勾选 · ID 完全对得上的缓存和设置", Level.safe),
+        (.launchAgent, "默认勾选 · 开机自启项（会先停掉）", Level.safe),
+        (.userData, "需要你确认 · 可能有你的数据，删了找不回来", Level.never),
+        (.guessed, "需要你确认 · 按名字找到的，不确定是不是它的", Level.review),
         (.shared, "不会动 · 同一厂商其他 App 还在用", .secondary),
         (.systemLevel, "不会动 · 系统级（需要管理员权限，见下方说明）", .secondary),
     ]
@@ -207,17 +207,31 @@ struct UninstallSheet: View {
                         if let running = model.runningApp(for: plan) {
                             HStack {
                                 Label(L("%@ 正在运行，要先退出才能卸载", plan.app.name), systemImage: "lock.fill")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Level.review)
                                 Spacer()
                                 Button(L("退出%@", running.localizedName ?? plan.app.name)) { model.quitThenReplan(plan) }
                             }
                         }
+                        if plan.items.contains(where: { $0.kind.removable && !$0.kind.selectedByDefault }) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Toggle(L("深度卸载：把它留下的相关文件全部勾上"), isOn: $model.deep)
+                                    .toggleStyle(.switch).controlSize(.small)
+                                Text(model.deep
+                                     ? L("已全部勾上，包括红色那组（可能有你的聊天记录、文件）。卸载后还会清掉它的隐私权限记录。和别的 App 共用的、系统级的仍然不动。")
+                                     : L("现在只勾了确定属于它的缓存和设置。打开后会连它的数据一起移走。"))
+                                    .font(.caption).foregroundStyle(model.deep ? Level.never : Color.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+                        }
                         if let note = plan.note {
-                            Label(note, systemImage: "exclamationmark.shield").font(.callout).foregroundStyle(.blue)
+                            Label(note, systemImage: "exclamationmark.shield").font(.callout).foregroundStyle(Level.safe)
                         }
                         if let cask = plan.app.homebrewCask {
                             Label(L("这个 App 是用 Homebrew 装的，建议在终端运行 brew uninstall --cask %@，不然 Homebrew 会以为它还装着", cask),
-                                  systemImage: "terminal").font(.callout).foregroundStyle(.purple)
+                                  systemImage: "terminal").font(.callout).foregroundStyle(.secondary)
                         }
                         ForEach(Self.groups, id: \.0) { kind, title, color in
                             let items = plan.items.filter { $0.kind == kind }

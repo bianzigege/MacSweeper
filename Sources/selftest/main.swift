@@ -683,6 +683,33 @@ group("重复文件：按文件夹选") {
     check(sum.first?.folder == "/a/fonts" && sum.first?.count == 2 && sum.first?.bytes == 150, "文件夹汇总：个数和能腾出的大小（实际：\(sum)）")
 }
 
+// MARK: - 不认识的文件夹、深度卸载（1.1.0）
+
+group("不认识的隐藏文件夹：只列认不出来的") {
+    let h = makeDir("fakehome")
+    for name in [".mystery", ".codex", ".ssh", ".known-by-rule", "Visible"] { _ = makeDir("fakehome/" + name) }
+    makeFile("fakehome/.dotfile", bytes: 10)
+    try? fm.createSymbolicLink(atPath: h.path + "/.link", withDestinationPath: h.path + "/Visible")
+    let found = Set(UnknownFinder.find(in: h, known: [".known-by-rule"]).map(\.lastPathComponent))
+    check(found == [".mystery"], "只列出不认识的隐藏文件夹（实际：\(found.sorted())）")
+    let rules = [Rule(id: "t", name: "t", category: "t", safety: .safe, detail: "", target: .contents(of: "~/.workbuddy/logs")),
+                 Rule(id: "t2", name: "t", category: "t", safety: .safe, detail: "", target: .paths([home + "/.hermes/cache", "~/Library/Caches/x"]))]
+    check(UnknownFinder.ruleFolders(rules) == [".workbuddy", ".hermes"], "有规则管着的隐藏文件夹算认识（实际：\(UnknownFinder.ruleFolders(rules).sorted())）")
+    let unknown = RuleBook.builtIn.first { $0.id == RuleBook.unknownID }
+    check(unknown?.safety == .reportOnly, "“不认识”这条规则只报告，永远不会被清理")
+    check(unknown?.runsInSimpleMode == false, "“不认识”不进简单模式")
+    check(UnknownFinder.ruleFolders(RuleBook.builtIn).contains(".codex"), "Codex 的文件夹有规则管着，不会被当成不认识")
+}
+
+group("深度卸载：什么时候清权限记录") {
+    check(Uninstaller.shouldResetPermissions(bundleID: "com.example.app", bundleStillThere: false, otherCopyInstalled: false), "App 移走了、没有别的副本：清")
+    check(!Uninstaller.shouldResetPermissions(bundleID: "com.example.app", bundleStillThere: true, otherCopyInstalled: false), "App 没移走（比如密码框点了取消）：不清")
+    check(!Uninstaller.shouldResetPermissions(bundleID: "com.example.app", bundleStillThere: false, otherCopyInstalled: true), "还装着另一份同 ID 的 App：不清")
+    check(!Uninstaller.shouldResetPermissions(bundleID: "com.apple.Safari", bundleStillThere: false, otherCopyInstalled: false), "苹果自己的 App：永远不清")
+    check(UninstallItem.Kind.userData.removable && UninstallItem.Kind.guessed.removable, "深度卸载会勾上：可能有你数据的、按名字猜的")
+    check(!UninstallItem.Kind.shared.removable && !UninstallItem.Kind.systemLevel.removable, "深度卸载也不动：别的 App 共用的、系统级的")
+}
+
 // MARK: - 结果
 
 print("")

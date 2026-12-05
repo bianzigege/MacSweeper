@@ -36,7 +36,7 @@ struct SimpleView: View {
             .multilineTextAlignment(.center)
             if let notice = model.notice, model.phase == .ready {
                 Label(notice, systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(Level.review)
                     .frame(maxWidth: 520).padding(.top, 12)
             }
             Spacer()

@@ -17,9 +17,9 @@ extension ContentView {
     var summaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 0) {
-                summaryNumber("可放心清理", model.safeBytes, .green)
-                summaryNumber("需确认", model.reviewBytes, .orange)
-                summaryNumber("要先退出 App", model.lockedBytes, .secondary)
+                summaryNumber("可随时清理", model.safeBytes, Level.safe)
+                summaryNumber("需重点查看", model.reviewBytes, Level.review)
+                summaryNumber("正在使用，先别动", model.lockedBytes, Level.busy)
             }
             if model.trashInUse > 0 {
                 HStack {
@@ -67,13 +67,13 @@ extension ContentView {
         VStack(alignment: .leading, spacing: 4) {
             Label(L("已把 %ld 个项目（%@）放回原处", r.restoredCount, formatBytes(r.restoredBytes)),
                   systemImage: "arrow.uturn.backward.circle.fill")
-                .font(.headline).foregroundStyle(.green)
+                .font(.headline).foregroundStyle(Brand.blue)
             if r.occupiedCount > 0 {
                 Text(L("%ld 个原位置已经有新文件（App 重新生成了），留在废纸篓里没有覆盖。", r.occupiedCount))
                     .font(.callout).foregroundStyle(.secondary)
             }
             if r.goneCount > 0 {
-                Text(L("%ld 个已经从废纸篓清空，找不回来了。", r.goneCount)).font(.callout).foregroundStyle(.orange)
+                Text(L("%ld 个已经从废纸篓清空，找不回来了。", r.goneCount)).font(.callout).foregroundStyle(Level.review)
             }
         }
         .padding(.vertical, 6)
